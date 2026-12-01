@@ -17,8 +17,19 @@ static int open_regular_file(const char *full_path, off_t *size){
 
 }
 
-static const char *content_type(const char *path){
+static const char *content_type(const char *path) {
+    const char *dot = strrchr(path, '.');
 
+    if (strcmp(path, "/") == 0) {
+        return "text/html";
+    }
+    if (dot != NULL && strcmp(dot, ".html") == 0) {
+        return "text/html";
+    }
+    if (dot != NULL && strcmp(dot, ".txt") == 0) {
+        return "text/plain";
+    }
+    return "application/octet-stream";
 }
 
 static int stream_file(int file_fd, int client_fd){
