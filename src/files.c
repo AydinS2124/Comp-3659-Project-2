@@ -5,8 +5,17 @@ int send_file_response(int client_fd, const char *document_root, const char *pat
 
 }
 
-static int is_safe_path(const char *path){
-
+static int is_safe_path(const char *path) {
+    if (path == NULL || path[0] != '/') {
+        return 0;
+    }
+    if (strstr(path, "..") != NULL) {
+        return 0;
+    }
+    if (strchr(path + 1, '/') != NULL) {
+        return 0;
+    }
+    return 1;
 }
 
 static int build_file_path(const char *root, const char *path, char *out, size_t out_size){
