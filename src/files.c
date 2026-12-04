@@ -1,4 +1,7 @@
 #include "files.h"
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <stdio.h>
 
@@ -35,8 +38,19 @@ static int build_file_path(const char *root, const char *path, char *out, size_t
     return 0;
 }
 
-static int open_regular_file(const char *full_path, off_t *size){
+static int open_regular_file(const char *full_path, off_t *size) {
+    struct stat st;
+    int fd = open(full_path, O_RDONLY);
 
+    if (fd < 0) {
+        return -1;
+    }
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+        close(fd);
+        return -1;
+    }
+    *size = st.st_size;
+    return fd;
 }
 
 static const char *content_type(const char *path){
