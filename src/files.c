@@ -26,26 +26,26 @@ static int build_file_path(const char *root, const char *path, char *out, size_t
     const char *name = path;
     int n;
 
-    if (strcmp(path, "/") == 0) {
+    if (strcmp(path, "/") == 0){
         name = "/index.html";
     }
 
     n = snprintf(out, out_size, "%s%s", root, name);
 
-    if (n < 0 || (size_t)n >= out_size) {
+    if (n < 0 || (size_t)n >= out_size){
         return -1;
     }
     return 0;
 }
 
-static int open_regular_file(const char *full_path, off_t *size) {
+static int open_regular_file(const char *full_path, off_t *size){
     struct stat st;
     int fd = open(full_path, O_RDONLY);
 
-    if (fd < 0) {
+    if (fd < 0){
         return -1;
     }
-    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)){
         close(fd);
         return -1;
     }
@@ -59,14 +59,31 @@ static const char *content_type(const char *path){
     if (strcmp(path, "/") == 0) {
         return "text/html";
     }
-    if (dot != NULL && strcmp(dot, ".html") == 0) {
+    if (dot != NULL && strcmp(dot, ".html") == 0){
         return "text/html";
     }
-    if (dot != NULL && strcmp(dot, ".txt") == 0) {
+    if (dot != NULL && strcmp(dot, ".txt") == 0){
         return "text/plain";
     }
     return "application/octet-stream";
 }
 
 static int stream_file(int file_fd, int client_fd){
+    char buf[4096];
+    ssize_t n;
+
+    while ((n = read(file_fd, buf, sizeof(buf))) > 0){
+        ssize_t sent = 0;
+        while (sent < n){
+            ssize_t w = write(client_fd, buf + sent, n - sent);
+            if (w < 0){
+                return -1;
+            }
+            sent += w;
+        }
+    }
+    if (n < 0){
+        return -1;
+    }
+    return 0;
 }
