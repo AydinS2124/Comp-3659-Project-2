@@ -1,9 +1,12 @@
 #include "files.h"
+#include "request.h"
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <string.h>
+
 
 int send_file_response(int client_fd, const char *document_root, const char *path){
 
