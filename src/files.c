@@ -7,19 +7,59 @@
 #include <stdio.h>
 #include <string.h>
 
-
 int send_file_response(int client_fd, const char *document_root, const char *path){
+    char full_path[512];
+    char header[256];
+    off_t size;
+    int file_fd;
+    int len;
 
+    if (!is_safe_path(path)){
+        return send_error_response(client_fd, 400);
+    }
+    if (build_file_path(document_root, path, full_path, sizeof(full_path)) < 0){
+        return send_error_response(client_fd, 404);
+    }
+
+    file_fd = open_regular_file(full_path, &size);
+    if (file_fd < 0) {
+        return send_error_response(client_fd, 404);
+    }
+
+    len = snprintf(header, sizeof(header),
+                   "HTTP/1.0 200 OK\r\n"
+                   "Content-Type: %s\r\n"
+                   "Content-Length: %lld\r\n"
+                   "Connection: close\r\n"
+                   "\r\n",
+                   content_type(path), (long long)size);
+
+    if (len < 0 || (size_t)len >= sizeof(header)){
+        close(file_fd);
+        return send_error_response(client_fd, 404);
+    }
+    if (write(client_fd, header, len) < 0){
+        close(file_fd);
+        return -1;
+    }
+
+    if (stream_file(file_fd, client_fd) < 0){
+        close(file_fd);
+        return -1;
+    }
+
+    close(file_fd);
+    return 0;
 }
 
 static int is_safe_path(const char *path){
-    if (path == NULL || path[0] != '/') {
+    if (path == NULL || path[0] != '/'){
         return 0;
     }
-    if (strstr(path, "..") != NULL) {
+    if (strstr(path, "..") != NULL){
         return 0;
     }
-    if (strchr(path + 1, '/') != NULL) {
+    if (strchr(path + 1, '/') != NULL){
         return 0;
     }
     return 1;
