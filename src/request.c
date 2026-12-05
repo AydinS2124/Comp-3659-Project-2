@@ -1,13 +1,13 @@
-#include "request.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <errno.h>
 
-/* WIP: basic parser; complete-line and multiple-read handling pending. */
 int parse_request_line(int client_fd, char *path, size_t path_size)
 {
+    //client_fd is the connection to the browser
+    //path is where we store the requested file
+    
     char buffer[4096];
     char temp_path[4096];
     ssize_t bytes_read;
@@ -15,35 +15,90 @@ int parse_request_line(int client_fd, char *path, size_t path_size)
     char version[16];
     int http_req_no = 0;
 
-    bytes_read = read(client_fd, buffer, sizeof(buffer) - 1);
+    bytes_read = read(client_fd, buffer, sizeof(buffer) - 1); //where to read from, where to store data, max bytes to read
+
     if (bytes_read <= 0) {
-        if (bytes_read < 0)
-            perror("read");
+        perror("read");
         return -1;
     }
 
-    buffer[bytes_read] = '\0';
-    http_req_no = sscanf(buffer, "%15s %4095s %15s", method, temp_path, version);
+    buffer[bytes_read] = '\0'; // Null-terminate the buffer
+
+    http_req_no = sscanf (buffer, "%15s %4095s %15s", method, temp_path, version);
+    
     if (http_req_no < 3)
         return 400;
-    if (strcmp("GET", method) != 0)
-        return 405;
+    
+    if (strcmp("GET", method) != 0)    
+        return 405; 
+
     if (strcmp("HTTP/1.0", version) != 0 && strcmp("HTTP/1.1", version) != 0)
         return 400;
-    if (temp_path[0] != '/')
-        return 400;
-    if (path == NULL || strlen(temp_path) >= path_size)
+
+    if ('/' != temp_path[0])
         return 400;
 
-    strcpy(path, temp_path);
+    //ayden to check whether the file exists or not
+
+    if (strlen(temp_path) >= path_size)
+        return 400;
+
+    strcpy (path ,temp_path);
+
     return 0;
 }
 
-/* does not send an HTTP response in this version. */
+
 int send_error_response(int client_fd, int status)
 {
-    (void)client_fd;
-    (void)status;
-    errno = ENOSYS;
-    return -1;
+    char error_txt[50];
+    char response[1024];
+    int  response_length = 0;
+    
+
+    if (status == 400)
+    {
+        strcpy(error_txt, "Bad Request");
+    }
+
+    else if (status == 404)
+    {
+       strcpy(error_txt, "Not Found");
+    }
+
+    else if (status == 405)
+    {
+        strcpy(error_txt, "Method Not Allowed");
+    }
+    
+    else
+    {
+        status = 500;
+        strcpy(error_txt, "Internal Server Error"); 
+    }
+    
+    
+    response_length = snprintf(response, 1024,
+        "HTTP/1.0 %d %s \r\n"
+        "Content-Type: text/plain \r\n"
+        "Content-Length: %zu \r\n"
+        "Connection: close \r\n"
+        "\r\n"
+        "%s",
+        status, error_txt, strlen(error_txt), error_txt);
+
+    if (response_length < 0 || response_length > 1023) 
+        return -1;
+
+
+    int write_check = write(client_fd, response, response_length);
+    
+    if (write_check != response_length)
+        return -1;
+
+
+    return 0;
+
 }
+
+
