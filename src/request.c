@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "files.h"
+#include "request.h"
 
 int parse_request_line(int client_fd, char *path, size_t path_size)
 {
@@ -44,6 +46,24 @@ int parse_request_line(int client_fd, char *path, size_t path_size)
         return 400;
 
     strcpy (path ,temp_path);
+
+    return 0;
+}
+
+int write_all (int client_fd, const char *data, size_t length)
+{
+    size_t  total_written = 0;
+    ssize_t bytes_written = 0;
+
+    while (total_written < length)
+    {
+       bytes_written = write (client_fd, data + total_written, length - total_written); 
+
+       if (bytes_written == 0 || bytes_written == -1)
+            return -1;
+
+        total_written += bytes_written;
+    }
 
     return 0;
 }
@@ -91,14 +111,31 @@ int send_error_response(int client_fd, int status)
         return -1;
 
 
-    int write_check = write(client_fd, response, response_length);
+    int write_check = write_all(client_fd, response, response_length);
     
-    if (write_check != response_length)
+    if (write_check != 0)
         return -1;
 
 
     return 0;
 
 }
+
+int handle_client (int client_fd, const char *document_root)
+{
+    char path [4096];
+    int result;
+
+    result = parse_request_line(client_fd, path, 4096);
+
+    if (result == -1)
+        return -1;
+    else if (result > 0)
+        return send_error_response(client_fd, result);
+    else
+        return send_file_response(client_fd, document_root, path);
+
+}
+
 
 
