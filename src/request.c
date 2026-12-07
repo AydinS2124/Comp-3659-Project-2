@@ -16,15 +16,31 @@ int parse_request_line(int client_fd, char *path, size_t path_size)
     char method[16];
     char version[16];
     int http_req_no = 0;
+    char *line_end = 0;
+    size_t total_read = 0;
 
-    bytes_read = read(client_fd, buffer, sizeof(buffer) - 1); //where to read from, where to store data, max bytes to read
 
-    if (bytes_read <= 0) {
-        perror("read");
-        return -1;
+    while (line_end == 0)
+    { 
+        if ((4095 - total_read) <= 0)
+            return 400;
+        
+        bytes_read = read(client_fd, buffer + total_read, 4095 - total_read);
+        //where to read from, where to store data, max bytes to read
+
+        if (bytes_read <= 0) 
+        {
+            perror("read");
+            return -1;
+        }
+
+        total_read += bytes_read;
+        buffer[total_read] = '\0'; // Null-terminate the buffer
+        line_end = strstr(buffer, "\r\n");
     }
 
-    buffer[bytes_read] = '\0'; // Null-terminate the buffer
+    *line_end = '\0';
+
 
     http_req_no = sscanf (buffer, "%15s %4095s %15s", method, temp_path, version);
     
@@ -74,6 +90,7 @@ int send_error_response(int client_fd, int status)
     char error_txt[50];
     char response[1024];
     int  response_length = 0;
+    char allow_header[30] = "";
     
 
     if (status == 400)
@@ -89,6 +106,7 @@ int send_error_response(int client_fd, int status)
     else if (status == 405)
     {
         strcpy(error_txt, "Method Not Allowed");
+        strcpy(allow_header, "Allow: GET \r\n");
     }
     
     else
@@ -103,9 +121,10 @@ int send_error_response(int client_fd, int status)
         "Content-Type: text/plain \r\n"
         "Content-Length: %zu \r\n"
         "Connection: close \r\n"
+        "%s"
         "\r\n"
         "%s",
-        status, error_txt, strlen(error_txt), error_txt);
+        status, error_txt, strlen(error_txt), allow_header, error_txt);
 
     if (response_length < 0 || response_length > 1023) 
         return -1;
@@ -134,8 +153,4 @@ int handle_client (int client_fd, const char *document_root)
         return send_error_response(client_fd, result);
     else
         return send_file_response(client_fd, document_root, path);
-
 }
-
-
-
